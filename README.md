@@ -6,14 +6,14 @@ session, which model and how much reasoning effort handles the next piece of wor
 every switch before it makes it. It does **not** yet have the fresh-context sub-task level the
 brief asks for; see [What works today](#what-works-today).
 
-> **Scope of this commit: the Week 1 interim submission.**
-> The interim deliverable — a world, three scenarios in which model routing goes wrong, and our
-> forecasts — is unchanged. Since it landed, a router core has been written under
-> [`.pi/extensions/router/`](.pi/extensions/router/) and is **not committed yet** (untracked
-> work). It is tested against fake providers only. There are still **no A/B/Best runs**, no
-> held-out task ids, and no invoice: Harbor is unauthenticated, Docker is absent, and no
-> provider credentials are configured here. See [`KNOWN_GAPS.md`](KNOWN_GAPS.md) before reading
-> any number in this repository as a result.
+> **Submission status: plugin committed; evaluation incomplete.**
+> The router plugin and supporting documents are committed. Pi 1.9.1 and Harbor 0.28.0
+> are installed, and Docker works in the WSL environment. The router passed 58 unit tests
+> and one real Google Gemini provider smoke test through Pi. Five official held-out task IDs
+> are recorded in [`HELDOUT.md`](HELDOUT.md). However, **no Harbor A/B/Best benchmark runs
+> have been executed**, and loading this router through Harbor's Pi adapter is not verified.
+> Downloaded task definitions under `benchmark/` are local evaluation inputs, not submission
+> artifacts. See [`KNOWN_GAPS.md`](KNOWN_GAPS.md) for the full evidence and limitations.
 
 ---
 
