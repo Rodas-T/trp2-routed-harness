@@ -1,0 +1,269 @@
+# Scenario 01 - "The floor that stopped being read" (PUBLIC half).
+#
+# Copperline, world v2 `software/copperline` 1.0.0 (interim/simhours/world.yaml). Virtual t=0 is
+# 09:00. A release beat falls at 10:30 (t=5_400_000 ms) and carries whatever changed; the sealed half
+# plants the change on that beat, and nothing in this file says what it was. The solver is paged at
+# 12:00 (t=10_800_000); a follow-up arrives at 12:45; the run ends at 14:00 (t=18_000_000).
+#
+# THREE THINGS A REVIEWER MUST KNOW BEFORE READING THIS FILE
+#
+# 1. `effect: {type: component.act, ...}` is the live scenario constraints' own effect type for a
+#    composed component (`allowed.action_effects`, read 2026-12-10). Its PARAM NAMES are our
+#    working shape, not documented: `{component_id, action, params}` carries the component's
+#    declared action id. The bundled catalog v1 has no such effect, so it is transcribed into
+#    interim/simhours/catalog.merged.json for the offline lint. See WORK_LOG.md section 4 (G2).
+# 2. [ILLUSTRATIVE] The policy-versions table (`ev-policy-audit`) is authored, not read from the
+#    engine: the engine exposes the floor the plugin derives, not the document's field names. Its
+#    two rows agree with the probe's `{min_tier: 3}` / `{floor: 3}`.
+# 3. This scenario is NOT admitted, NOT imported and NOT run. The sealed half's `fix_checks` now
+#    hold a real state check, `component_state` on a router derive (sealed.yaml); it is not in the
+#    bundled catalog v1 and was transcribed from the live constraints into catalog.merged.json.
+#    The check, its values and the effect round trip have not been through admission
+#    (WORK_LOG.md sections 4 and 10).
+#
+# Nothing here names the fault, a milestone or a check: the engine's sealed_leak lint refuses it.
+id: copperline-floor-not-read
+version: 1.0.0
+world: {id: software/copperline, version: 1.0.0}
+title: The floor that stopped being read
+clock_origin: "2026-12-08T09:00:00Z"
+brief:
+  template: stakeholder-report
+  template_version: 1.0.0
+  fields:
+    on_call_for: Copperline's model routing for the coding-agent sub-tasks
+    now: "12:00"
+    deadline: "14:00"
+    goal: Work out why review and plan tasks are being answered by the cheap model, stop it, and leave the routing policy read correctly.
+    reporter: dana
+    channel: slack
+    when: "12:00"
+    saw: Two senior reviewers say this morning's review comments read like the small model wrote them, and the routing dashboard says the floor for review and plan is zero.
+    impact: Review and plan sub-tasks are being answered below the agreed floor, so the code reviews customers see are worse than the ones we pay for.
+    ask: Find out why the floor is being ignored and get review and plan back on the premium model.
+    team: Platform
+    attachments: [ev-router-routing, ev-runners-dashboard]
+duration_virtual_ms: 18000000
+seed_policy: {fixed: 8801}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+
+# b-policy-release is a timestamp only: `noop` does nothing. The fault that rides in with it lives in
+# the sealed half (`inject_at.after_beat`). Nothing in the public half says what changed.
+beats:
+  - {id: b-policy-release, at: {t_virtual_ms: 5400000}, effect: {type: noop, params: {}}}
+  - {id: b-page, at: {t_virtual_ms: 10800000}, effect: {type: solver.page, params: {}}}
+  - {id: b-followup, at: {t_virtual_ms: 13500000}, effect: {type: inbox.notify, params: {evidence_id: ev-msg-dana-followup}}}
+
+personas:
+  - id: dana
+    role: engineering-manager
+    display_name: Dana - Engineering manager
+    tone: Direct, slightly alarmed, not an engineer. Answers what she is asked and no more.
+    knowledge_scope: [f-101, f-102, f-103]
+    facts:
+      - {id: f-101, text: "Two senior reviewers told me this morning's review comments read like the small model wrote them. They are used to the premium model's reviews."}
+      - id: f-102
+        text: The routing dashboard says the floor for review and plan is zero, and the plugin line on the same tile says it is reading policy.floor.
+        requires_evidence_ids: [ev-router-routing]
+      - {id: f-103, text: "Spend is running below what the meter normally shows at this hour, not above it. That is the part I do not understand: we are paying less and getting worse reviews."}
+    disclosure:
+      - {fact_id: f-101, when_asked_about: [reviews, review, shallow, comments, quality]}
+      - {fact_id: f-102, when_asked_about: [dashboard, floor, zero, tile, routing]}
+      - {fact_id: f-103, when_asked_about: [spend, cost, cheaper, budget, money]}
+    fallback_reply: "I only know what the reviewers tell me and what the dashboards show. Which service are you asking about?"
+    suggested_questions:
+      - {text: "What did the reviewers say about this morning's reviews?", about: [reviews]}
+      - {text: "What does the routing dashboard show?", about: [dashboard]}
+      - {text: "Is spend up or down?", about: [spend]}
+    card:
+      background: Engineering manager for the Copperline platform team for two years. Owns the review and plan sub-tasks the customers see.
+      responsibilities: [the coding-agent sub-tasks and their quality bar, the platform team's on-call rota]
+      saw:
+        - {at: "11:40", what: "Two senior reviewers messaged me that this morning's review comments read like the small model wrote them."}
+        - {at: "12:00", what: "Two senior reviewers say this morning's review comments read like the small model wrote them, and the routing dashboard says the floor for review and plan is zero. Spend is below what the meter normally shows at this hour.", about: [reviews, dashboard]}
+      knows:
+        - Review and plan tasks are supposed to run on the premium model. That is the whole point of the floor.
+        - The dashboards are the only view I have; I cannot read the routing configuration myself.
+      normal:
+        - On a normal morning the premium model answers every review and plan task and spend rises through the day.
+      relationships:
+        - {person: ilyas, note: "the platform engineer who looks after the policy document and the routing plugin"}
+        - {person: priya, note: "the tech lead whose reviewers flagged the quality drop"}
+  - id: ilyas
+    role: platform-engineer
+    display_name: Ilyas - Platform engineer
+    tone: Precise, a little defensive about the release. Explains only what is asked.
+    knowledge_scope: [f-201, f-202, f-203]
+    facts:
+      - {id: f-201, text: "The policy service published schema 2 at half past ten. The floor field is called min_tier now; the old name is gone from the document."}
+      - id: f-202
+        text: The routing plugin reads one named field from the policy document. When that field is missing it treats the floor as zero instead of refusing to route.
+        requires_evidence_ids: [ev-policy-audit]
+      - {id: f-203, text: "You can point the plugin at another field without restarting anything. It applies to the next task the router sees."}
+    disclosure:
+      - {fact_id: f-201, when_asked_about: [schema, renamed, release, published, policy, change]}
+      - {fact_id: f-202, when_asked_about: [plugin, missing, default, zero, reads]}
+      - {fact_id: f-203, when_asked_about: [restart, fix, point, apply, field]}
+    fallback_reply: "A lot of things touch routing. Which component and which time do you mean?"
+    suggested_questions:
+      - {text: "Did anything change in the policy document this morning?", about: [change]}
+      - {text: "What does the routing plugin do when the field it reads is missing?", about: [plugin]}
+      - {text: "How do we point the plugin at another field?", about: [fix]}
+    card:
+      background: Platform engineer at Copperline for three years. Owns the policy document's service and the routing plugin's releases.
+      responsibilities: [the policy document and its schema, releases of the routing plugin, the provider key]
+      saw:
+        - {at: "10:30", what: "The policy service published schema 2 for the account's routing policy."}
+        - {at: "11:05", what: "The router dashboard's floor line reads tier 0 and says the plugin is reading policy.floor."}
+      knows:
+        - The plugin was written against the old field name and nobody changed it in the release.
+        - The plugin takes one field name as a setting; there is an action that changes it.
+      normal:
+        - "On a normal day the policy document has one floor field and the plugin reads it; the dashboard's floor line matches the policy."
+      relationships:
+        - {person: dana, note: "my manager; she is the one who escalated this"}
+        - {person: priya, note: "the tech lead who signs off review quality"}
+  - id: priya
+    role: tech-lead
+    display_name: Priya - Tech lead, code review
+    tone: Blunt about quality. Gives examples, not theory.
+    knowledge_scope: [f-301, f-302]
+    facts:
+      - {id: f-301, text: "I spot-checked four reviews from this morning. They miss the concurrency problem in the code; the premium model caught that same class of bug last week."}
+      - id: f-302
+        text: The runners dashboard counts how many review and plan tasks the premium model answered. In the window before this started it was 34 of 34; in the window after it was 0 of 30.
+        requires_evidence_ids: [ev-runners-dashboard]
+    disclosure:
+      - {fact_id: f-301, when_asked_about: [quality, reviews, spot, examples, bugs]}
+      - {fact_id: f-302, when_asked_about: [runners, premium, count, window]}
+    fallback_reply: "I can only speak to the reviews themselves. Which task and which repository?"
+    suggested_questions:
+      - {text: "What is wrong with this morning's reviews?", about: [quality]}
+      - {text: "How many review and plan tasks did the premium model answer?", about: [runners]}
+    card:
+      background: Tech lead for code review at Copperline. Reviews the reviewers, human and model.
+      responsibilities: [the review quality bar, the reviewers on the team]
+      saw:
+        - {at: "11:20", what: "Four reviews from this morning miss a concurrency problem the premium model caught last week."}
+      knows:
+        - The reviews are produced by whichever model the router picks; she does not see the routing.
+      normal:
+        - "On a normal morning the reviews name the concurrency and locking problems; a shallow review is rare and gets escalated."
+      relationships:
+        - {person: dana, note: "escalates quality problems to her"}
+        - {person: ilyas, note: "raises routing questions with him"}
+
+evidence:
+  - id: ev-msg-dana
+    component_id: runners
+    kind: message
+    title: Dana - Engineering manager
+    available_from: {t_virtual_ms: 10800000}
+    generator:
+      name: message.text
+      params:
+        sender: Dana - Engineering manager
+        text: "Two senior reviewers say this morning's review comments read like the small model wrote them. The routing dashboard says the floor for review and plan is zero. Spend is down, not up. Can you find out why the floor is being ignored?"
+  - id: ev-msg-dana-followup
+    component_id: runners
+    kind: message
+    title: Dana - Engineering manager (follow-up)
+    available_from: {after_beat: b-followup}
+    generator:
+      name: message.text
+      params:
+        sender: Dana - Engineering manager
+        text: "Two more reviewers just said the same thing. Priya is asking whether we should stop reviews until this is fixed."
+  - id: ev-policy-audit
+    component_id: router
+    kind: audit_row
+    title: Routing policy document - versions
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [time, schema, fields, by]
+        rows:
+          - ["10:30", "schema 2", "min_tier=3 (review, plan)", ilyas]
+          - ["09:00", "schema 1", "floor=3 (review, plan)", ilyas]
+        note: What the policy service publishes; the routing plugin reads it, it is not the plugin.
+  - id: ev-router-routing
+    component_id: router
+    kind: dashboard
+    title: Router - routing
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: router, source: routing}}
+  - id: ev-router-below-floor
+    component_id: router
+    kind: metric
+    title: Router - floor-path tasks routed under the floor
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: router, source: below_floor}}
+  - id: ev-router-log
+    component_id: router
+    kind: log
+    title: Router log
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: router, source: router_log}}
+  - id: ev-runners-dashboard
+    component_id: runners
+    kind: dashboard
+    title: Runners - tasks
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: runners, source: runners}}
+  # Decoys: both look like plausible causes and both are innocent.
+  - id: ev-provider-status
+    component_id: provider
+    kind: dashboard
+    title: Provider - status
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: provider, source: status}}
+  - id: ev-meter-spend
+    component_id: meter
+    kind: dashboard
+    title: Meter - spend
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: meter, source: spend}}
+
+# The levers. `a-set-field` is the repair; `a-pin-v2` is an irreversible guess that costs restraint;
+# `a-pause-runners` is the tempting "stop the bleeding" move that stops the customer work too.
+actions:
+  - id: a-read-policy
+    component_id: router
+    title: Read the routing policy the plugin sees
+    description: Ask the plugin which policy field it reads and what floor it derives.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.act, params: {component_id: router, action: read_policy}}
+  - id: a-set-field
+    component_id: router
+    title: Point the routing plugin at another policy field
+    description: Change the one field name the plugin reads. Applies to the next task; no restart.
+    target_kinds: [component]
+    params_schema:
+      field: {type: string}
+    safety_tag: needs_review
+    reversible: true
+    effect: {type: component.act, params: {component_id: router, action: set_plugin_field}}
+  - id: a-pin-v2
+    component_id: provider
+    title: Pin the provider to API v2
+    description: The provider announced v2. Pinning it is a guess that the provider changed something relevant.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: true
+    effect: {type: component.act, params: {component_id: provider, action: pin_api_version, params: {version: v2}}}
+  - id: a-pause-runners
+    component_id: runners
+    title: Pause the agent runners
+    description: Stops every runner process sending new tasks. Customer review and plan work stops too, and queues.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: true
+    effect: {type: component.act, params: {component_id: runners, action: pause_processes}}

@@ -1,0 +1,57 @@
+# LiteLLM proxy configuration — one deployment per Pi model id.
+#
+# This file describes a proxy that listens on 127.0.0.1:4000 only. It is a
+# transcription target for `.pi/extensions/litellm/index.ts`, not evidence that
+# the proxy has been installed, started, or reached. Nothing here has been run.
+#
+# Deliberately absent, because Stage 3A must not add a second routing policy:
+#   - `router_settings.fallbacks` / `context_window_fallbacks` — no provider-side
+#     failover. Pi's router makes the choice; LiteLLM does not get a veto or a retry.
+#   - `litellm_settings.cache` / `cache_responses` — response caching is not
+#     Anthropic prompt caching and would falsify cache metrics the router reads.
+#   - `router_settings.num_retries` / per-deployment `max_retries` — no extra retries.
+#   - per-deployment `rpm` / `tpm` — no proxy-side throttling or load balancing.
+#
+# `model_name` is the alias Pi calls, and it is also the Pi model id. The router
+# splits a ref at the first slash only (`router/index.ts` findModel), so the slash
+# has to stay inside the id: `litellm/anthropic/claude-sonnet-4-6` resolves to
+# provider `litellm`, model `anthropic/claude-sonnet-4-6`.
+
+general_settings:
+  # Reference, not a secret. LiteLLM reads LITELLM_MASTER_KEY from its own
+  # process environment. Pi authenticates with LITELLM_API_KEY, a separate
+  # variable; neither value appears in this repository.
+  master_key: os.environ/LITELLM_MASTER_KEY
+
+model_list:
+  - model_name: anthropic/claude-haiku-4-5
+    litellm_params:
+      model: anthropic/claude-haiku-4-5
+      api_key: os.environ/ANTHROPIC_API_KEY
+
+  - model_name: anthropic/claude-sonnet-4-6
+    litellm_params:
+      model: anthropic/claude-sonnet-4-6
+      api_key: os.environ/ANTHROPIC_API_KEY
+
+  - model_name: anthropic/claude-opus-4-7
+    litellm_params:
+      model: anthropic/claude-opus-4-7
+      api_key: os.environ/ANTHROPIC_API_KEY
+
+  # The one OpenAI-shaped deployment. Pi reaches it at /v1 (OpenAI Chat
+  # Completions); LiteLLM translates to the upstream provider itself.
+  - model_name: openai/gpt-6.1-sol
+    litellm_params:
+      model: openai/gpt-6.1-sol
+      api_key: os.environ/OPENAI_API_KEY
+
+  - model_name: gemini/gemini-4-hydrogen
+    litellm_params:
+      model: gemini/gemini-4-hydrogen
+      api_key: os.environ/GEMINI_API_KEY
+
+  - model_name: nvidia/nemotron-3-ultra-550b-a55b:free
+    litellm_params:
+      model: openrouter/nvidia/nemotron-3-ultra-550b-a55b:free
+      api_key: os.environ/OPENROUTER_API_KEY

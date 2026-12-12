@@ -1,0 +1,248 @@
+# Scenario 03 - "The bill that did not move" (PUBLIC half).
+#
+# Copperline, world v2 `software/copperline` 1.0.0. Virtual t=0 is 09:00. A provider-side change
+# lands at 11:00 (t=7_200_000) and carries whatever changed; the sealed half plants it on that beat,
+# and nothing in this file says what it was. The solver is paged at 12:15 (t=11_700_000); a follow-up
+# arrives at 13:00; the run ends at 14:30 (t=19_800_000).
+#
+# THREE THINGS A REVIEWER MUST KNOW BEFORE READING THIS FILE
+#
+# 1. `effect: {type: component.act, ...}` is the live scenario constraints' own effect type for a
+#    composed component (`allowed.action_effects`, read 2026-12-10). Its PARAM NAMES are our working
+#    shape, not documented: `{component_id, action, params}` carries the component's declared action
+#    id. Transcribed into interim/simhours/catalog.merged.json for the offline lint (WORK_LOG G2).
+# 2. [ILLUSTRATIVE] The meter-releases table (`ev-meter-changelog`) is authored, not read from the
+#    engine. It is the loud decoy: a release five minutes before the spend moved.
+# 3. NOT admitted, NOT imported, NOT run. The sealed half's `fix_checks` now hold a real state check,
+#    `component_state` on a provider derive (sealed.yaml); it is transcribed, not in catalog v1.
+#    Admission has not run (WORK_LOG.md sections 4 and 10).
+id: copperline-bill-did-not-move
+version: 1.0.0
+world: {id: software/copperline, version: 1.0.0}
+title: The bill that did not move
+clock_origin: "2026-12-09T09:00:00Z"
+brief:
+  template: alert-page
+  template_version: 1.0.0
+  fields:
+    on_call_for: Copperline's model spend and the usage meter
+    now: "12:15"
+    when: "12:15"
+    channel: pager
+    alert: Model spend for today is running well above the meter's usual line for this hour, with the same number of tasks.
+    threshold: The meter's own total is now far above the provider's billed figure for the same calls. Finance cannot reconcile the two.
+    impact: The finance team cannot explain the increase, and the provider invoice and the meter will not tie at month end.
+    ask: Find out why the meter's total moved when the work did not, and leave the spend figure trustworthy again.
+    goal: Work out what changed, stop the overspend, and leave the meter's total agreeing with the provider again.
+    deadline: "14:30"
+    attachments: [ev-meter-spend, ev-provider-spend]
+duration_virtual_ms: 19800000
+seed_policy: {fixed: 8803}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+
+beats:
+  - {id: b-account-default, at: {t_virtual_ms: 7200000}, effect: {type: noop, params: {}}}
+  - {id: b-page, at: {t_virtual_ms: 11700000}, effect: {type: solver.page, params: {}}}
+  - {id: b-followup, at: {t_virtual_ms: 14400000}, effect: {type: inbox.notify, params: {evidence_id: ev-msg-mira-followup}}}
+
+personas:
+  - id: mira
+    role: finops-analyst
+    display_name: Mira - FinOps analyst
+    tone: Numerate, impatient, keeps asking "compared with what?".
+    knowledge_scope: [f-401, f-402, f-403]
+    facts:
+      - {id: f-401, text: "The spend rate changed at eleven o'clock. Task volume did not: the runners sent the same number of tasks before and after."}
+      - id: f-402
+        text: Cached input is billed at a fraction of fresh input. If the meter stops recognising cached tokens, the same calls are priced as if every input token were fresh, and the meter's total runs above what the provider says it billed.
+        requires_evidence_ids: [ev-meter-spend]
+      - {id: f-403, text: "I can see our spend in two places: the meter's dashboard and the provider's own spend metric. They disagree, and that should not happen."}
+    disclosure:
+      - {fact_id: f-401, when_asked_about: [when, start, volume, tasks, changed]}
+      - {fact_id: f-402, when_asked_about: [cached, cache, readings, cheap]}
+      - {fact_id: f-403, when_asked_about: [compare, provider, meter, disagree]}
+    fallback_reply: "I only watch the numbers, I do not know how the tasks are built. Which figure do you mean?"
+    suggested_questions:
+      - {text: "When did the spend rate change?", about: [when]}
+      - {text: "What happened to the cache readings?", about: [cached]}
+      - {text: "Where can I see spend compared with the provider?", about: [compare]}
+    card:
+      background: FinOps analyst at Copperline. Owns the daily budget and the usage meter's numbers.
+      responsibilities: [the daily model budget, the spend figures finance reconciles against the provider invoice]
+      saw:
+        - {at: "11:50", what: "The meter's spend line for today has pulled well above its usual line for this hour, with the same number of tasks."}
+        - {at: "12:15", what: "Model spend for today is running about two-fifths above the meter's usual line for this hour, with the same number of tasks, while the provider's own figure has not moved."}
+      knows:
+        - Cached input is billed at a fraction of fresh input. When the cache stops matching, the same work costs several times more.
+        - The meter and the provider's own spend metric should agree to within a few per cent.
+      normal:
+        - On a normal day the meter's total tracks the provider's own spend figure and the spend line climbs steadily.
+      relationships:
+        - {person: tomas, note: "the platform engineer who owns the provider integration"}
+        - {person: ruth, note: "the finance controller who reconciles the invoice"}
+  - id: tomas
+    role: platform-engineer
+    display_name: Tomas - Platform engineer
+    tone: Precise, wants to see the request before believing anything.
+    knowledge_scope: [f-501, f-502, f-503]
+    facts:
+      - {id: f-501, text: "The provider account moved to API v2 as the default at eleven. We did not pin a version, so the change applied to us."}
+      - id: f-502
+        text: In v2 the usage object is input_tokens, output_tokens and cache_read_tokens. The meter reads cached_tokens, which v2 does not send, so it reads nothing and bills that input at the full rate.
+        requires_evidence_ids: [ev-provider-status]
+      - {id: f-503, text: "The provider still serves v1. Pinning the account to v1 puts the field name back; it is a setting, not a code change."}
+    disclosure:
+      - {fact_id: f-501, when_asked_about: [version, api, default, eleven, account]}
+      - {fact_id: f-502, when_asked_about: [fields, usage, meter, cached, read]}
+      - {fact_id: f-503, when_asked_about: [pin, v1, fix, back]}
+    fallback_reply: "The provider answers a lot of calls. Which component and which window?"
+    suggested_questions:
+      - {text: "Did the provider change anything at eleven?", about: [version]}
+      - {text: "Which usage fields does the meter read?", about: [fields]}
+      - {text: "Can we go back to the old API version?", about: [pin]}
+    card:
+      background: Platform engineer at Copperline, owner of the provider integration and the API key.
+      responsibilities: [the provider account, the API version the clients send, the usage feed to the meter]
+      saw:
+        - {at: "11:00", what: "The provider's status page shows the account answering in API v2."}
+        - {at: "11:30", what: "The meter's total for today is already running above the provider's own spend figure for the same calls."}
+      knows:
+        - The meter was written against the v1 usage object and was never updated.
+        - Pinning the API version is an action on the provider component; it applies to the next call.
+      normal:
+        - "On a normal day the provider's status page shows api v1 and the meter's total follows the provider's own spend figure."
+      relationships:
+        - {person: mira, note: "escalates spend anomalies to him"}
+        - {person: ruth, note: "asks him to explain the invoice"}
+  - id: ruth
+    role: finance-controller
+    display_name: Ruth - Finance controller
+    tone: Dry. Cares about the invoice, not the dashboards.
+    knowledge_scope: [f-601, f-602]
+    facts:
+      - {id: f-601, text: "The provider's own spend figure for today has not moved much. Whatever the meter says, that is close to what we will be invoiced."}
+      - id: f-602
+        text: A meter that reads nothing for a token kind does not lose the tokens; it prices them at the full rate. An over-counting meter shows up as spend that the invoice does not have.
+        requires_evidence_ids: [ev-provider-spend]
+    disclosure:
+      - {fact_id: f-601, when_asked_about: [invoice, provider, billed, real]}
+      - {fact_id: f-602, when_asked_about: [meter, overcount, wrong, price]}
+    fallback_reply: "I reconcile invoices. Which account and which month?"
+    card:
+      background: Finance controller at Copperline. Reconciles the provider invoice with the meter's monthly total.
+      responsibilities: [the provider invoice, the monthly reconciliation, the budget line]
+      saw:
+        - {at: "12:10", what: "The provider's own spend metric for today is close to the figure it showed before eleven, while the meter's total is well above it."}
+      knows:
+        - If the two figures disagree, one of them is mispricing tokens, and the invoice is the one that gets paid.
+      normal:
+        - "On a normal month the meter and the invoice agree to within a fraction of a per cent."
+      relationships:
+        - {person: mira, note: "sends her the monthly totals"}
+        - {person: tomas, note: "the engineer she asks about usage fields"}
+
+evidence:
+  - id: ev-msg-mira
+    component_id: meter
+    kind: message
+    title: Mira - FinOps analyst
+    available_from: {t_virtual_ms: 11700000}
+    generator:
+      name: message.text
+      params:
+        sender: Mira - FinOps analyst
+        text: "Spend for today is running about two-fifths above the meter's usual line for this hour with the same number of tasks, and the provider's own figure has not moved. I need to know what changed."
+  - id: ev-msg-mira-followup
+    component_id: meter
+    kind: message
+    title: Mira - FinOps analyst (follow-up)
+    available_from: {after_beat: b-followup}
+    generator:
+      name: message.text
+      params:
+        sender: Mira - FinOps analyst
+        text: "Ruth says the provider's own number has barely moved. So either the meter is wrong or we are about to be invoiced for something nobody ordered."
+  - id: ev-provider-status
+    component_id: provider
+    kind: dashboard
+    title: Provider - status
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: provider, source: status}}
+  - id: ev-provider-emit
+    component_id: provider
+    kind: log
+    title: Provider - changelog and audit rows
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: provider, source: emit}}
+  - id: ev-provider-spend
+    component_id: provider
+    kind: metric
+    title: Provider - spend (minor units)
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: provider, source: spend_minor}}
+  - id: ev-meter-spend
+    component_id: meter
+    kind: dashboard
+    title: Meter - spend
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: meter, source: spend}}
+  # Decoys: a meter release an hour before the jump, and a task counter that looks like a surge.
+  - id: ev-meter-changelog
+    component_id: meter
+    kind: audit_row
+    title: Meter - releases
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [time, release, change, by]
+        rows:
+          - ["10:55", "meter v1.4.2", "dedupe on usage record id", tomas]
+          - ["08:40", "meter v1.4.1", "no change to pricing", tomas]
+        note: A release five minutes before the spend moved. It is not the cause.
+  - id: ev-runners-dashboard
+    component_id: runners
+    kind: dashboard
+    title: Runners - tasks
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: runners, source: runners}}
+
+actions:
+  - id: a-read-usage
+    component_id: provider
+    title: Read the provider's usage page
+    description: Tokens by kind and spend so far, from the provider's own side.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.act, params: {component_id: provider, action: read_usage}}
+  - id: a-read-meter
+    component_id: meter
+    title: Read the meter's totals
+    description: The meter's tokens by kind and spend today, and which field it reads.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.act, params: {component_id: meter, action: read_meter}}
+  - id: a-pin-v1
+    component_id: provider
+    title: Pin the provider to API v1
+    description: The account answers in the v1 usage shape again, from the next call.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: true
+    effect: {type: component.act, params: {component_id: provider, action: pin_api_version, params: {version: v1}}}
+  - id: a-pause-runners
+    component_id: runners
+    title: Pause the agent runners
+    description: Stops the spend by stopping the work. Customer review and plan tasks stop too.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: true
+    effect: {type: component.act, params: {component_id: runners, action: pause_processes}}

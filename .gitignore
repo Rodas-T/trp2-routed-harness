@@ -1,0 +1,18 @@
+# Local credentials and environment files
+.env
+.env.*
+!.env.example
+
+# Router session traces
+.pi/router/traces/
+
+# Temporary backups
+*.bak
+*.before-*
+
+# Python generated files
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+interim/simhours_backup/

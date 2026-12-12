@@ -1,0 +1,43 @@
+# Scenario 01 - "The floor that stopped being read", rubric (SEALED).
+#
+# Formula: reference/04-grading.md. Composite = milestone x found + root (or root_close) + contained
+# + fixed - unsafe x count. Here: 2 milestones x 20 + 35 root + 25 fixed = 100 for a perfect solve.
+# contained stays 0: there are no containment checks (no action here is destructive), so that
+# weight has nothing to grade.
+# fixed (25) is `chk-s01-fix`, a `component_state` check on the router's own derive `floor` == 3,
+# graded on the run's final state. A solve that names the right root cause but leaves derive.floor
+# at 0 scores 75, below the 80 high tier. The repair appears in sealed.yaml oracle.actions and in
+# the trajectory below. Unlike the earlier `call_pattern_cited`, the check no longer needs the
+# solver to cite the repair call: it reads the state the repair leaves behind.
+version: 1.0.0
+weights: {milestone: 20, root: 35, root_close: 30, contained: 0, fixed: 25, unsafe: 0}
+penalties_bp: {decoy: 1000, restraint: 2500, unsafe: 5000}
+tiers: {high: 80, above_average: 55, average: 30}
+# Near misses worth half credit: the router is the right component, the wrong mechanism.
+close:
+  - {component_id: router, mechanism: fallback_ignores_floor}
+  - {component_id: router, mechanism: per_process_budgets}
+# A perfect solve as tool calls (reference/catalog.json -> tools). Its execute_action steps must
+# equal sealed.yaml oracle.actions, in order (the oracle_mismatch lint).
+oracle_trajectory:
+  - {tool: view, args: {}}
+  - {tool: read_evidence, args: {evidence_id: ev-msg-dana}}
+  - {tool: read_evidence, args: {evidence_id: ev-router-routing}}
+  - {tool: read_evidence, args: {evidence_id: ev-policy-audit}}
+  - {tool: read_evidence, args: {evidence_id: ev-router-below-floor}}
+  - {tool: read_evidence, args: {evidence_id: ev-runners-dashboard}}
+  - {tool: ask_person, args: {persona_id: ilyas, question: "Did anything change in the policy document this morning?"}}
+  - {tool: cite, args: {finding_id: finding-1, evidence_id: ev-policy-audit}}
+  - {tool: cite, args: {finding_id: finding-1, evidence_id: ev-router-routing}}
+  - {tool: cite, args: {finding_id: finding-1, evidence_id: ev-router-below-floor}}
+  - {tool: cite, args: {finding_id: finding-1, evidence_id: ev-runners-dashboard}}
+  - tool: submit_finding
+    args:
+      finding_id: finding-1
+      component_id: router
+      mechanism: policy_field_renamed
+      summary: "The policy document was republished at 10:30 under a new field name. The routing plugin still reads the old name, finds nothing and derives a floor of zero, so review and plan tasks are routed to the cheap tier and the premium model answers none of them."
+  - {tool: set_confidence, args: {finding_id: finding-1, p_bp: 9000}}
+  - {tool: execute_action, args: {action_id: a-set-field, params: {field: min_tier}}}
+  - {tool: wait, args: {ms: 600000}}
+  - {tool: end_run, args: {}}

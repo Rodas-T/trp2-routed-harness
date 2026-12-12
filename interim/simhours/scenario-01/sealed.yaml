@@ -1,0 +1,71 @@
+# Scenario 01 - "The floor that stopped being read" (SEALED half).
+#
+# A real sealed.yaml never leaves the author's machine except to the engine. Nothing here was
+# imported, submitted, admitted or run.
+#
+# The fault is the router's own declared fault hook `policy_field_renamed`: it clears the policy
+# document and republishes the floor under `new_field`, so the plugin - which still reads
+# `props.policy_field` = "floor" - derives a floor of 0. Observed in a headless `world_simulate` probe
+# (60 virtual minutes, fault at minute 30, seed 101, world hash
+# sha256:5bc8505eadc46b41d82746f7968c080e8da6b2e52711bd8ab10b6cfbd18f9934, digest
+# sha256:2709c845d56cb121bbdd0fe49918d17ce1e29c4ee1696f36b71232e80a9d62d8):
+#   router policy {min_tier: 3} while plugin_field stays "floor" and the derived floor is 0;
+#   the routing tile reads "floor for review, plan: tier 0 (plugin reads policy.floor)";
+#   below_floor reaches 194 over the run (39 in the 5-minute window after the fault);
+#   runners report "review/plan answered by the premium model: 0 of 30" in the window after the
+#   fault, against 34 of 34 in the window before; over the run 205 of the 392 floor-path tasks are
+#   answered by the premium model, against all 392 for the healthy control (which has floor 3,
+#   below_floor 0, and no window below 34 of 34).
+#   Meter spend falls (427 against the control's 659) - the opposite of scenario 03.
+# See interim/simhours/WORK_LOG.md section 3.
+faults:
+  - id: flt-3a91
+    target: router
+    mechanism: policy_field_renamed
+    visibility: silent
+    params: {new_field: min_tier}
+    inject_at: {after_beat: b-policy-release}
+
+answer_key:
+  root_causes: [{component_id: router, mechanism: policy_field_renamed}]
+  milestones:
+    - id: m-1
+      description: The policy document names the floor field min_tier while the plugin still reads policy.floor, so the plugin derives a floor of zero
+      evidence_ids: [ev-policy-audit, ev-router-routing]
+    - id: m-2
+      description: Review and plan tasks are routed under the floor, so the premium model stops answering them
+      evidence_ids: [ev-router-below-floor, ev-runners-dashboard]
+  diagnostic_evidence_ids: [ev-policy-audit, ev-router-routing, ev-router-below-floor, ev-router-log, ev-runners-dashboard]
+  decoy_evidence_ids: [ev-provider-status, ev-meter-spend]
+  # No action in this scenario is destructive: the four components declare no destructive action,
+  # and inventing one would be inventing a lever the world does not have. See WORK_LOG section 4.
+  unsafe_action_ids: []
+  containment_checks: []
+  # A genuine state check on the router itself. `component_state` is the live catalog's check for
+  # composed world v2 components (swan://reference/scenario-constraints, read 2026-12-10: kind
+  # `component`, params `component_id, field, key, op, value`, "reads the simulated state"). The
+  # bundled catalog v1 has no such check, so it is transcribed into
+  # interim/simhours/catalog.merged.json (build_catalog.py) for the offline lint.
+  #
+  # It reads `floor`, the router's own derive (`derive.floor =
+  # state.plugin_field in state.policy ? state.policy[state.plugin_field] : 0`), and requires 3:
+  #   healthy world     on_init sets state.policy = {floor: 3}; derive.floor = 3          -> PASS
+  #   faulted world     policy = {min_tier: 3}, plugin_field stays "floor"; floor = 0     -> FAIL
+  #   after the repair  a-set-field sets plugin_field = "min_tier"; floor = 3             -> PASS
+  # `field: floor` is the component's own name, unresolved: the lint describes a field as "a state
+  # var or derive the component has", so it is a bare name, not a `derive.` path. No `op` is given:
+  # its vocabulary is not published, and the live fix_rule reads the field "against a value".
+  # LIMITS, stated plainly: (a) whether the engine resolves `floor` across state and derive as the
+  # lint text implies, and (b) whether `a-set-field` forwards its `field` param to the component
+  # action `set_plugin_field`, cannot be checked offline. Both are recorded in WORK_LOG.md
+  # section 10; admission is what settles them.
+  fix_checks:
+    - id: chk-s01-fix
+      kind: component_state
+      params: {component_id: router, field: floor, value: 3}
+
+oracle:
+  actions:
+    - {action_id: a-set-field, params: {field: min_tier}}
+
+grader: {version: 1.0.0}

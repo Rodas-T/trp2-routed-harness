@@ -1,0 +1,105 @@
+# Copperline - world for TRP2 Week 1, "A World Where Routing Fails".
+#
+# STATUS: draft. Not imported, not submitted, not admitted. No Sim Hours check has been run
+# except the live `world_validate` compile recorded in interim/simhours/VALIDATION.md.
+#
+# This file holds no fault. Every fault lives in a scenario's sealed.yaml, planted on one of the
+# component paths below. Each component is a published composed component in the `software`
+# domain, used at its exact version; no unit, port, property or connector here is invented.
+#
+# The four components exist to carry the three planned incidents:
+#   router   - a failure inside the routing plugin itself (policy floor read from the wrong field)
+#   runners  - a failure caused on the Pi/task-runner side (prompt prefix stops matching the cache)
+#   provider - a failure caused by the model provider (usage fields renamed to the v2 API names)
+#   meter    - the consumer that makes the provider's rename observable in cost
+#
+# Ports below are copied from the live `component_interface` results; the connector `kind` is the
+# `connector` each port declares (query or stream). The live composed interfaces declare no
+# transport protocol per port, so no `protocol` is written rather than guessed.
+
+id: software/copperline
+version: 1.0.0
+domain: software
+title: Copperline agent platform
+
+# Free-form ownership context (validated as an open object). Display only.
+context:
+  company: Copperline
+  summary: >-
+    Copperline runs coding-agent sub-tasks - review, plan and summarize - through a model router
+    in front of a hosted LLM API, and meters the token spend of every call.
+  owners:
+    platform: runs the sub-task runners and the model router, and holds the provider key
+    finops: owns the usage meter and the daily budget
+  oncall: platform-oncall
+  note: >-
+    Team context only. The simulation reads the composed components' props and integer
+    parameters, never this block.
+  # The observability the world actually has, copied from each component's declared `observe`
+  # blocks. A scenario binds evidence to these with component.observations {component_id, source}.
+  observability:
+    - "router / routing (dashboard, every 5 min): the floor the plugin reads from the policy, tasks by tier, floor-path tasks routed under the floor, provider 429s, budget scope"
+    - "router / below_floor, provider_429s, fallbacks (metrics, every 5 min); router_log and router_429_log (logs)"
+    - "runners / runners (dashboard, every 5 min): tasks sent, ok, rate-limited, failed; review and plan answered by the premium tier"
+    - "provider / status (dashboard, every 5 min): api version, ok / 429 / 5xx counts, average latency, per-key limits; spend_minor (metric, every 15 min)"
+    - "meter / spend (dashboard, every 5 min): spend today against the budget, last five minutes' spend, cached input share, records metered; cached_share_bp (metric)"
+
+components:
+  # software/task-runner@1.0.0 - ports: tasks_out (out, query), results_in (in, query)
+  - id: runners
+    use: software/task-runner@1.0.0
+    title: copperline-agent-runners
+    layout: {col: 0, row: 0}
+
+  # software/model-router@1.0.0 - ports: tasks_in (in, query), requests_out (out, query),
+  # responses_in (in, query), results_out (out, query)
+  - id: router
+    use: software/model-router@1.0.0
+    title: copperline-model-router
+    layout: {col: 1, row: 0}
+
+  # software/llm-provider@1.0.0 - ports: requests_in (in, query), responses_out (out, query),
+  # usage_out (out, stream)
+  - id: provider
+    use: software/llm-provider@1.0.0
+    title: copperline-llm-provider
+    layout: {col: 2, row: 0}
+
+  # software/usage-meter@1.0.0 - ports: usage_in (in, stream), alerts_out (out, stream)
+  - id: meter
+    use: software/usage-meter@1.0.0
+    title: copperline-cost-meter
+    layout: {col: 2, row: 1}
+
+# All four components keep their published props. The defaults matter:
+#   router.policy_field = "floor", router.budget_scope = "shared",
+#   router.fallback_respects_floor = true, provider.api_version = "v1",
+#   meter.cached_field = "cached_tokens"
+# Overriding any of those here would neutralise one of the three planned faults before the
+# scenario plants it, so props are left unset (the defaults apply).
+
+connectors:
+  - id: c-runners-router
+    from: runners.tasks_out
+    to: router.tasks_in
+    kind: query
+
+  - id: c-router-provider
+    from: router.requests_out
+    to: provider.requests_in
+    kind: query
+
+  - id: c-provider-router
+    from: provider.responses_out
+    to: router.responses_in
+    kind: query
+
+  - id: c-router-runners
+    from: router.results_out
+    to: runners.results_in
+    kind: query
+
+  - id: c-provider-meter
+    from: provider.usage_out
+    to: meter.usage_in
+    kind: stream
