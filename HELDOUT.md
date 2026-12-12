@@ -2,31 +2,66 @@
 
 ## Status
 
-Held-out evaluation was not completed for this submission.
+The official shared held-out task IDs have now been received from the
+Week 1 program announcement. All participants must use the same five
+SWE-rebench tasks listed below, unchanged.
 
-No verified shared held-out task IDs or task payloads were available in the project evidence used for this evaluation. Harbor execution was also blocked: the available Harbor installation was not authenticated, Docker was not available on PATH, and no completed Harbor run was recorded.
+The A/B/Best evaluation has NOT YET BEEN RUN.
+
+Harbor execution remains blocked pending verification of authentication
+and the execution environment. No completed Harbor benchmark run is
+currently recorded.
+
+## Official shared held-out tasks
+
+Source: Week 1 Final held-out task announcement.
+Dataset: SWE-rebench leaderboard dataset on Harbor.
+
+| # | Task ID | Harbor task |
+|---|---|---|
+| 1 | `nesquena__hermes-webui-330_interface` | https://hub.harborframework.com/tasks/swe-rebench/nesquena__hermes-webui-330_interface |
+| 2 | `pyinfra-dev__pyinfra-1679_interface` | https://hub.harborframework.com/tasks/swe-rebench/pyinfra-dev__pyinfra-1679_interface |
+| 3 | `copier-org__copier-2646` | https://hub.harborframework.com/tasks/swe-rebench/copier-org__copier-2646 |
+| 4 | `olofk__fusesoc-776_interface` | https://hub.harborframework.com/tasks/swe-rebench/olofk__fusesoc-776_interface |
+| 5 | `sigma67__ytmusicapi-909_interface` | https://hub.harborframework.com/tasks/swe-rebench/sigma67__ytmusicapi-909_interface |
+
+These five IDs must remain unchanged across A, B, and Best.
+
+## Evaluation matrix
+
+A complete evaluation requires 15 task runs: five tasks under each configuration.
+
+| Evaluation | Required runs | Status |
+|---|---:|---|
+| A: pinned strongest-model baseline | 5 | NOT RUN |
+| B: pinned cheapest-model baseline | 5 | NOT RUN |
+| Best: routed harness | 5 | NOT RUN |
+| Harbor execution evidence | All runs | BLOCKED / NOT VERIFIED |
 
 ## Evaluation integrity
 
-No A/B/Best results are claimed.
+No A/B/Best results, benchmark pass counts, savings, or performance
+comparisons are claimed at this stage.
 
-| Evaluation | Status | Evidence |
-|---|---|---|
-| A: baseline | NOT RUN | No verified held-out task run |
-| B: routed harness | NOT RUN | No verified held-out task run |
-| Best comparison | NOT RUN | No comparable A/B run pair |
-| Harbor execution | BLOCKED | See `interim/simhours/WORK_LOG.md`, §15 |
-| Router unit tests | PASSED | 58/58 tests, executed using Pi's bundled `jiti` |
-| Real-provider smoke test | PASSED | One Google response; trace recorded under `.pi/router/traces/` |
+Previous evidence:
+- Router unit tests: 58/58 passed using Pi's bundled `jiti`.
+- Real-provider smoke test: one Google response; trace recorded under
+  `.pi/router/traces/`.
 
-## What is needed to complete this evaluation
+These tests do not constitute held-out benchmark execution.
 
-1. Obtain the official shared held-out task IDs and task payloads.
-2. Make Harbor runnable with the required authentication and execution environment.
-3. Run the baseline and routed harness against the same held-out tasks.
-4. Preserve raw run artifacts and decision traces.
-5. Report A/B/Best results for every shared held-out task.
+## Remaining work
+
+1. Verify Harbor authentication and Docker availability.
+2. Verify the Harbor task definitions and execution requirements for all
+   five official task IDs.
+3. Establish and document the exact A and B pinned-model configurations.
+4. Run A, B, and Best against the same five tasks.
+5. Preserve raw Harbor run artifacts, provider usage, and router traces.
+6. Calculate and report the required metrics in `RESULTS.md`.
 
 ## Important limitation
 
-The unit tests and single real-provider smoke test demonstrate limited implementation behavior. They are not a substitute for held-out evaluation and do not establish benchmark performance, savings, or superiority over a baseline.
+The official task IDs are now known, but task execution and benchmark
+results remain outstanding. No results should be reported until supported
+by actual run artifacts.
